@@ -19,6 +19,11 @@
 - 碎完吐出一张「2027 幸运签」，可以复制这句好运
 - 已粉碎计数与声音开关存在浏览器本地 localStorage
 
+### ✦ 3D 烟花秀（FIREWORKS 2027 · 独立子页）
+- 入口在页面**顶栏右侧**的「✦ 3D 烟花秀」按钮（金色玻璃胶囊，和两个模式 tab 同一组，点它会跳转到独立页面，不影响主站的模式切换）
+- 在线玩：https://zjusuuuxiangcai.github.io/newyear-2026/fireworks/
+- 独立页面（`fireworks/index.html`），基于 **Three.js** 的实时 3D 烟花场景，和主站的 Canvas 2D 版本互不依赖
+
 ## 技术
 - 原生 HTML / CSS / JS，没有框架、没有 npm、没有 CDN、没有外部字体和图片
 - 世界地图轮廓：把 [johan/world.geo.json](https://github.com/johan/world.geo.json)（Natural Earth 110m）离线投影成等距圆柱投影 + Douglas-Peucker 简化，内嵌为 `world-data.js`（约 50 KB）
@@ -35,6 +40,7 @@
 | `app.js` | 时区倒计时、地图渲染、烟花粒子、碎纸动画、WebAudio 音效 |
 | `world-data.js` | 离线生成的世界地图 SVG 路径 |
 | `og.png` | 社交分享预览图 |
+| `fireworks/` | 独立子页：Three.js 编写的 3D 烟花秀（入口在主站顶栏） |
 
 ## 本地运行
 直接双击 `index.html`，或者：

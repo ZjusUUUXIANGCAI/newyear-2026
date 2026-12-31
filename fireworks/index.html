@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#02040c">
+  <title>FIREWORKS 2027 · 沉浸式 3D 跨年烟花</title>
+  <meta name="description" content="FIREWORKS 2027 — 站在城市江畔，看一场实时渲染的 3D 跨年烟花。金色菊花、蓝色牡丹、垂柳、环形与终极烟花，全程序生成，零后端，可直接部署 GitHub Pages。">
+  <meta property="og:title" content="FIREWORKS 2027 · A NEW BEGINNING">
+  <meta property="og:description" content="沉浸式 3D 跨年烟花：Three.js 实时粒子、城市天际线、江面倒影与跨年倒计时。">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%86%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles/main.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./assets/vendor/three/three.module.min.js",
+      "three/addons/": "./assets/vendor/three/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="scene-wrap">
+    <canvas id="scene" aria-label="FIREWORKS 2027 3D 场景"></canvas>
+  </div>
+
+  <!-- ============ 首屏 ============ -->
+  <section id="landing">
+    <div class="landing-inner">
+      <p class="landing-eyebrow">DEC 31 · 2026 &nbsp;→&nbsp; JAN 1 · 2027</p>
+      <h1 class="landing-title">FIREWORKS <span>2027</span></h1>
+      <p class="landing-sub">A NEW BEGINNING</p>
+
+      <div class="landing-count" id="landingCount" aria-live="off">
+        <div><b id="lc-d">00</b><i>DAYS</i></div>
+        <div><b id="lc-h">00</b><i>HOURS</i></div>
+        <div><b id="lc-m">00</b><i>MINUTES</i></div>
+        <div><b id="lc-s">00</b><i>SECONDS</i></div>
+      </div>
+      <p class="landing-arrived" id="landingArrived" hidden>2027 已经到来 · HAPPY NEW YEAR</p>
+
+      <button id="enterBtn" class="btn-gold">ENTER CELEBRATION</button>
+      <button id="skipBtn" class="btn-link">跳过倒计时，直接庆祝 →</button>
+    </div>
+    <p class="landing-foot">拖动旋转视角 · 滚轮缩放 · 点击天空放烟花 · 建议开启声音 🎧</p>
+  </section>
+
+  <!-- ============ 场景 HUD ============ -->
+  <div id="hud" hidden>
+    <header class="hud-top">
+      <div class="hud-brand"><span class="star">✦</span> FIREWORKS <b>2027</b></div>
+      <div class="hud-right">
+        <div class="vol">
+          <button id="muteBtn" title="静音 / 取消静音" aria-label="静音">🔊</button>
+          <input id="volRange" type="range" min="0" max="100" value="72" aria-label="音量">
+        </div>
+        <button id="fsBtn" class="icon-btn" title="全屏" aria-label="全屏">⛶</button>
+        <button id="setBtn" class="icon-btn" title="设置" aria-label="设置">⚙</button>
+      </div>
+    </header>
+
+    <div id="settings" class="panel" hidden>
+      <h4>画质 PRESET</h4>
+      <label class="q-opt"><input type="radio" name="quality" value="cinematic"><div><b>Cinematic</b><span>满粒子 + 强 Bloom，独显推荐</span></div></label>
+      <label class="q-opt"><input type="radio" name="quality" value="balanced"><div><b>Balanced</b><span>均衡画质与帧率，默认推荐</span></div></label>
+      <label class="q-opt"><input type="radio" name="quality" value="performance"><div><b>Performance</b><span>关闭 Bloom、减少粒子，集显/手机</span></div></label>
+    </div>
+
+    <div id="hudCount" hidden>距 2027 还有 00:00:00</div>
+
+    <footer class="hud-bottom">
+      <div class="mode-group">
+        <button id="autoBtn" class="pill active">自动秀</button>
+        <button id="manualBtn" class="pill">手动发射</button>
+        <button id="pauseBtn" class="pill">暂停</button>
+        <button id="stopBtn" class="pill">停止</button>
+      </div>
+      <button id="resetBtn" class="pill ghost">↺ 默认视角</button>
+    </footer>
+
+    <div class="hud-hint" id="hudHint">拖动旋转视角 · 滚轮缩放 · 切到「手动发射」可点天空</div>
+  </div>
+
+  <!-- ============ 跨年祝福 ============ -->
+  <div id="newyear" aria-hidden="true">
+    <p class="ny-small">HAPPY NEW YEAR</p>
+    <h2 class="ny-big">2027</h2>
+    <p class="ny-cn">新年快乐</p>
+  </div>
+
+  <div id="toast" class="toast" role="status"></div>
+  <div id="fatal" hidden></div>
+  <noscript><div style="position:fixed;inset:0;display:grid;place-items:center;background:#02040c;color:#ffd9a0;z-index:99">FIREWORKS 2027 需要启用 JavaScript 与 WebGL。</div></noscript>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
