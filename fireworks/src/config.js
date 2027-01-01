@@ -4,19 +4,19 @@ export const TARGET_TIME = new Date(2027, 0, 1, 0, 0, 0); // 本地时间跨年�
 
 export const QUALITY = {
   cinematic: {
-    label: 'Cinematic', note: '电影级：满粒子 + Bloom + 更多云星',
-    maxParticles: 20000, pixelRatio: 2, bloom: true, bloomStrength: 1.0, bloomRadius: 0.65, bloomThreshold: 0.42,
-    burstScale: 1.25, starsRatio: 1.0, clouds: true, msaa: 4,
+    label: 'Cinematic', note: '电影级：满粒子 + 强反射 + 柔和 Bloom',
+    maxParticles: 20000, pixelRatio: 2, bloom: true, bloomStrength: 0.28, bloomRadius: 0.42, bloomThreshold: 0.90,
+    burstScale: 1.25, starsRatio: 1.0, clouds: true, msaa: 4, reflectionScale: 0.7,
   },
   balanced: {
     label: 'Balanced', note: '均衡：推荐档位，画质与帧率兼得',
-    maxParticles: 20000, pixelRatio: 1.5, bloom: true, bloomStrength: 0.9, bloomRadius: 0.52, bloomThreshold: 0.5,
-    burstScale: 1.0, starsRatio: 0.75, clouds: true, msaa: 2,
+    maxParticles: 20000, pixelRatio: 1.5, bloom: true, bloomStrength: 0.22, bloomRadius: 0.38, bloomThreshold: 0.92,
+    burstScale: 1.0, starsRatio: 0.75, clouds: true, msaa: 2, reflectionScale: 0.55,
   },
   performance: {
-    label: 'Performance', note: '性能：关闭 Bloom，适合集显/手机',
+    label: 'Performance', note: '性能：关闭 Bloom、低分辨率反射，适合集显/手机',
     maxParticles: 20000, pixelRatio: 1, bloom: false, bloomStrength: 0, bloomRadius: 0, bloomThreshold: 1,
-    burstScale: 0.62, starsRatio: 0.45, clouds: false, msaa: 0,
+    burstScale: 0.62, starsRatio: 0.45, clouds: false, msaa: 0, reflectionScale: 0.35,
   },
 };
 

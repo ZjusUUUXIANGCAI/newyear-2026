@@ -56,7 +56,7 @@ void main() {
   c = mix(c, c * vec3(1.15, 0.60, 0.28), smoothstep(0.55, 0.0, vLife) * 0.55);
   float fade = pow(vLife, 1.12);
   float a = shape * fade * tw;
-  gl_FragColor = vec4(c * (1.05 + 1.3 * vLife) * tw, a);
+  gl_FragColor = vec4(c * (1.12 + 1.28 * vLife) * tw, a);
 }
 `;
 
@@ -112,7 +112,7 @@ export class Fireworks {
     geo.setAttribute('aSize', sizeAttr);
     geo.setAttribute('aLife', lifeAttr);
     geo.setAttribute('aSeed', seedAttr);
-    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 150, -140), 3000);
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 150, -240), 3000);
     this.geo = geo;
     this.posAttr = posAttr;
     this.lifeAttr = lifeAttr;
@@ -174,7 +174,7 @@ export class Fireworks {
     this.pos[i3] = x; this.pos[i3 + 1] = y; this.pos[i3 + 2] = z;
     this.vel[i3] = vx; this.vel[i3 + 1] = vy; this.vel[i3 + 2] = vz;
     this.col[i3] = c.r * bright; this.col[i3 + 1] = c.g * bright; this.col[i3 + 2] = c.b * bright;
-    this.size[id] = size;
+    this.size[id] = size * 1.42;
     this.age[id] = 0;
     this.maxLife[id] = life;
     this.life[id] = 1;
@@ -208,7 +208,7 @@ export class Fireworks {
 
   _sphere(x, y, z, palName, n, R, k, o = {}) {
     const pal = PALETTES[palName];
-    const count = Math.max(8, Math.round(n * this.q.burstScale));
+    const count = Math.max(8, Math.round(n * 1.5 * this.q.burstScale));
     const lifeMin = o.lifeMin ?? 1.9, lifeMax = o.lifeMax ?? 2.5;
     const sizeMin = o.sizeMin ?? 1.25, sizeMax = o.sizeMax ?? 2.25;
     const grav = o.grav ?? 6.0;
@@ -226,7 +226,7 @@ export class Fireworks {
 
   _ring(x, y, z, palName, n, R, k, o = {}) {
     const pal = PALETTES[palName];
-    const count = Math.max(10, Math.round(n * this.q.burstScale));
+    const count = Math.max(10, Math.round(n * 1.4 * this.q.burstScale));
     // 平面法线大致朝向观众，带随机倾斜
     const nx = rand(-0.38, 0.38), ny = rand(-0.3, 0.3), nz = 1;
     const nl = Math.hypot(nx, ny, nz);
@@ -256,8 +256,14 @@ export class Fireworks {
   /* ---------------- 爆炸 ---------------- */
   explode(type, x, y, z) {
     const WHITE = PALETTES.white;
-    const flashSize = type === 'finale' ? 130 : (type === 'peony' ? 78 : 66);
-    this.spawn(x, y, z, 0, 0, 0, pick(WHITE), 2.6, flashSize, 0.18, 0, 0, 0);
+    const flashSize = type === 'finale' ? 64 : (type === 'peony' ? 42 : 36);
+    this.spawn(x, y, z, 0, 0, 0, pick(WHITE), 1.8, flashSize, 0.18, 0, 0, 0);
+    // 彩色柔光核：几粒大尺寸软光斑，让爆心更有体积感（不做过曝白盘）
+    const coreC = type === 'peony' ? PALETTES.blue[0] : type === 'ring' ? PALETTES.ring[0]
+      : type === 'colorful' ? PALETTES.colorful[1] : PALETTES.gold[1];
+    for (let k = 0; k < 5; k++) {
+      this.spawn(x + rand(-3, 3), y + rand(-3, 3), z + rand(-3, 3), rand(-2, 2), rand(-2, 2), 0, coreC, 1.05, rand(14, 26), rand(0.32, 0.55), 0, 0, 0);
+    }
 
     let strength = 1.0, dur = 1.6;
     switch (type) {
@@ -314,9 +320,9 @@ export class Fireworks {
 
   /* ---------------- 火箭 ---------------- */
   launch(target, opts = {}) {
-    const sx = clamp(target.x + rand(-60, 60), -310, 310);
-    const sy = 1.5;
-    const sz = WORLD.launchZ + rand(-6, 6);
+    const sx = clamp(target.x + rand(-70, 70), -390, 390);
+    const sy = 1.0;
+    const sz = WORLD.launchZ + rand(-12, 12);
     const T = clamp(0.85 + (target.y - sy) / 260, 0.9, 1.75);
     const g = 22;
     const vy = (target.y - sy + 0.5 * g * T * T) / T;
@@ -360,19 +366,22 @@ export class Fireworks {
     this.celebrating = true;
     this.timer = Math.min(this.timer, 0.4);
     this.sinceFinale = 0;
-    this.pending.push({ t: 0.2, fn: () => this.launch({ x: 0, y: 118, z: -150 }, { type: 'finale' }) });
-    this.pending.push({ t: 2.0, fn: () => this.launch({ x: -160, y: 100, z: -160 }, { type: 'chrys' }) });
-    this.pending.push({ t: 2.25, fn: () => this.launch({ x: 165, y: 106, z: -155 }, { type: 'chrys' }) });
-    this.pending.push({ t: 2.6, fn: () => this.launch({ x: 10, y: 112, z: -145 }, { type: 'willow' }) });
-    this.pending.push({ t: 3.1, fn: () => this.launch({ x: -90, y: 96, z: -170 }, { type: 'ring' }) });
-    this.pending.push({ t: 3.3, fn: () => this.launch({ x: 110, y: 98, z: -165 }, { type: 'colorful' }) });
+    this.pending.push({ t: 0.2, fn: () => this.launch({ x: 30, y: 94, z: -240 }, { type: 'finale' }) });
+    this.pending.push({ t: 2.0, fn: () => this.launch({ x: -135, y: 84, z: -255 }, { type: 'chrys' }) });
+    this.pending.push({ t: 2.25, fn: () => this.launch({ x: 140, y: 86, z: -250 }, { type: 'chrys' }) });
+    this.pending.push({ t: 2.6, fn: () => this.launch({ x: 10, y: 90, z: -235 }, { type: 'willow' }) });
+    this.pending.push({ t: 3.1, fn: () => this.launch({ x: -95, y: 80, z: -265 }, { type: 'ring' }) });
+    this.pending.push({ t: 3.3, fn: () => this.launch({ x: 105, y: 84, z: -255 }, { type: 'colorful' }) });
   }
 
   _autoLaunch() {
     const cel = this.celebrating;
-    const x = rand(-290, 290);
-    const y = rand(78, 122);
-    const z = rand(-215, -90);
+    // 按仰角反推高度：把整朵烟花保持在画面天空区域（约 11°~22° 仰角），远近自然产生视差大小
+    const z = rand(-305, -170);
+    const d = Math.max(60, -29.4 - z);
+    const elev = rand(0.22, 0.36);
+    const x = rand(-0.58, 0.58) * d;
+    const y = 4 + d * Math.tan(elev);
     this.launch({ x, y, z });
     this.sinceFinale++;
 
@@ -380,9 +389,10 @@ export class Fireworks {
     if (Math.random() < (cel ? 0.34 : 0.16)) {
       const extra = 1 + (Math.random() < 0.4 ? 1 : 0);
       for (let k = 0; k < extra; k++) {
-        const ex = clamp(x + rand(-130, 130), -300, 300);
-        const ey = rand(76, 118);
-        const ez = rand(-205, -90);
+        const ez = rand(-305, -170);
+        const ed = Math.max(60, -29.4 - ez);
+        const ex = clamp(x + rand(-140, 140), -0.60 * ed, 0.60 * ed);
+        const ey = 4 + ed * Math.tan(rand(0.22, 0.36));
         const d = rand(0.12, 0.36) + k * rand(0.06, 0.16);
         this.pending.push({ t: d, fn: () => this.launch({ x: ex, y: ey, z: ez }) });
       }
@@ -392,7 +402,8 @@ export class Fireworks {
     const needFinale = cel ? this.sinceFinale >= 8 : this.sinceFinale >= 15;
     if (needFinale) {
       this.sinceFinale = 0;
-      const fx = rand(-90, 90), fy = rand(104, 126), fz = rand(-175, -125);
+      const fz = rand(-272, -215), fd = Math.max(60, -29.4 - fz);
+      const fx = rand(-0.34, 0.34) * fd, fy = 4 + fd * Math.tan(rand(0.27, 0.37));
       this.pending.push({ t: 0.35, fn: () => this.launch({ x: fx, y: fy, z: fz }, { type: 'finale' }) });
       this.timer = cel ? rand(1.5, 2.3) : rand(2.0, 3.0);
     } else {
@@ -484,7 +495,7 @@ export class Fireworks {
     let bestF = 0;
     for (let i = ls.length - 1; i >= 0 && count < 6; i--) {
       const l = ls[i];
-      const f = Math.pow(Math.max(0, 1 - l.t / l.dur), 1.7) * l.strength;
+      const f = Math.pow(Math.max(0, 1 - l.t / l.dur), 1.15) * l.strength;
       if (f <= 0.001) continue;
       const o = this._lightOut[count++];
       o.pos.copy(l.pos);
@@ -492,7 +503,7 @@ export class Fireworks {
     }
     for (let i = ls.length - 1; i >= 0; i--) {
       const l = ls[i];
-      const f = Math.pow(Math.max(0, 1 - l.t / l.dur), 1.7) * l.strength;
+      const f = Math.pow(Math.max(0, 1 - l.t / l.dur), 1.15) * l.strength;
       fc.r += l.baseCol.x * f; fc.g += l.baseCol.y * f; fc.b += l.baseCol.z * f;
       if (f > bestF) { bestF = f; this.flashPos.copy(l.pos); }
     }

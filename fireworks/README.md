@@ -42,14 +42,15 @@ fireworks/
 │   └── main.css                      全部样式（首屏、HUD、玻璃面板、Toast、响应式）
 ├── src/
 │   ├── config.js                     全局配置：跨年零点时间、三档画质参数、默认档位、随机/时间工具
-│   ├── world.js                      渲染器、相机、天空穹顶着色器、1800 颗星点、雾
-│   ├── city.js                       程序化楼群（96 栋）+ 窗灯/冠灯着色器 + 岸线灯 + 航空障碍灯 + 倒影轮廓纹理
-│   ├── water.js                      江面着色器：水色、波纹、城市倒影光柱、烟花彩色倒影、波光
-│   ├── fireworks.js                  3D 烟花引擎：2 万粒子池、火箭尾迹、6 种爆炸、自动导演、水面照明数据
-│   ├── controls.js                   观景台相机控制：拖动旋转限位、滚轮/双指缩放、点击判定、恢复默认
+│   ├── world.js                      世界坐标约定（WORLD）、渲染器、相机、夜空穹顶（四段渐变+薄云+光污染+爆炸补光）、2000 颗星点、雾
+│   ├── city.js                       133 栋程序化建筑（9 处地标 + 斜拉桥 + 塔吊）合并成 1 个 Mesh + 1 个着色器；岸线/桥面灯火、航空障碍灯、斜拉索、桥上车灯、AIA 招牌、1024×1 倒影轮廓纹理
+│   ├── promenade.js                  江畔观景平台：石砌江岸墙、错缝石材铺装、金属护栏、24 盏路灯与光晕、长椅、花坛、防撞柱（7 draw calls）
+│   ├── water.js                      平面实时反射（镜像相机 + 斜裁剪近平面 + HalfFloat RT）+ 三层波纹 + 纵向拉丝倒影 + 烟花彩色光柱 + 菲涅尔 + 雾化
+│   ├── fireworks.js                  3D 烟花引擎：2 万粒子池、火箭尾迹、6 种爆炸、自动导演、水面/建筑照明数据
+│   ├── controls.js                   第一人称观景相机：人眼高度固定在观景台、yaw/pitch 限位、拖动惯性、滚轮/双指变焦、恢复默认
 │   ├── audio.js                      WebAudio 合成音效：升空、爆炸、环境音乐、跨年号角
-│   ├── postfx.js                     Bloom 后期合成与画质档位切换
-│   └── main.js                       入口：启动、UI 绑定、倒计时与零点流程、主循环、调试句柄
+│   ├── postfx.js                     Bloom + 轻微暗角后期合成与画质档位切换
+│   └── main.js                       入口：启动、UI 绑定、倒计时与零点流程、主循环、自动降档、调试句柄
 └── assets/
     └── vendor/
         └── three/
@@ -65,13 +66,14 @@ fireworks/
 | `index.html` | 通过 importmap 把 `three` 指向 `./assets/vendor/three/three.module.min.js`、`three/addons/` 指向 `./assets/vendor/three/jsm/`；所有资源均为相对路径 |
 | `src/main.js` | 读取 `localStorage` 画质、初始化各模块、绑定按钮、每 250ms 刷新倒计时、`requestAnimationFrame` 主循环；暴露 `window.__fw` 调试句柄 |
 | `src/config.js` | `TARGET_TIME = new Date(2027, 0, 1, 0, 0, 0)`（**设备本地时间**）；`QUALITY` 三档参数；`defaultQuality()`（移动端 → `performance`，其余 → `balanced`） |
-| `src/world.js` | 半径 4200 的天空球（BackSide、FBM 薄云、地平线暖光晕、爆炸补光）；星点带闪烁与亮度属性；`FogExp2` 雾 |
-| `src/city.js` | 固定随机种子 `20270101`，三排楼群 + 两座地标塔楼，合并为单个 `BufferGeometry`；窗格约 3m × 3.4m，少量窗户缓慢明灭；95m 以上楼体带冠灯；170 个岸线灯点；120m 以上楼顶带红色障碍灯；输出 512×1 的 `DataTexture` 供江面采样 |
-| `src/water.js` | 3400 × 780 的平面，片元着色器完成城市倒影光柱（采样轮廓纹理）、最多 6 处烟花彩色倒影、全局补光、细碎波光与远处雾化 |
+| `src/world.js` | `WORLD` 坐标约定（江面 y=0、观景台 y=2.2、护栏 z=-34、对岸 z=-400、人眼 3.88）；半径 5200 的天空球（四段夜空渐变、斜向拉丝薄云、城市光污染辉光、爆炸补光）；2000 颗随高度淡出的星点；`FogExp2` 雾 |
+| `src/city.js` | 固定随机种子 `20270101`：中央洋红 LED 退台塔 + 实体金色双峰皇冠、金色斜交网格塔、青冠玻璃塔、岸边古典柱廊、冷白冠顶方塔、淡紫 LED 裙楼、AIA 楼（CanvasTexture 招牌）、在建楼 + 2 台塔吊、左侧双塔斜拉桥（x≈-245）、沿江商业带与远景楼群；全部楼体合并 1 个 Mesh + 1 个 ShaderMaterial，支持最多 6 个烟花点光源染色；输出 1024×1 `DataTexture` 供江面采样 |
+| `src/promenade.js` | 观景平台：地面铺装（路灯光池 + 烟花补光）、石砌江岸墙、金属护栏、24 盏路灯 + 加法光晕、长椅/花坛/防撞柱，共 7 个 Mesh |
+| `src/water.js` | Reflector 式平面实时反射（镜像相机 + 斜裁剪近平面，RT 分辨率随画质 0.7/0.55/0.35）；三层程序化波纹、菲涅尔、纵向拉丝多采样（uTaps 5/5/3）、烟花彩色光柱（按屏幕方位对齐）、对岸灯柱叠加、反射肩部压缩防过曝 |
 | `src/fireworks.js` | `Fireworks` 类：`spawn` / `explode` / `launch` / `update` / `clear`；对外输出 `onEvent('launch' | 'boom')` 与 `getLights()` |
-| `src/controls.js` | `CameraRig`：Pointer Events 统一处理鼠标与触摸；移动距离 < 7px 且时长 < 450ms 判定为点击 |
+| `src/controls.js` | `CameraRig`：第一人称固定站位（不穿地、不出平台），yaw ±0.86 / pitch −0.36~0.80 限位，拖动惯性，滚轮/双指 zoom→FOV，移动距离 < 7px 且时长 < 450ms 判定为点击，`reset()` 平滑回默认视角 |
 | `src/audio.js` | `AudioEngine`：`unlock` / `setVolume` / `setMuted` / `rocket` / `boom` / `startMusic` / `stopMusic` / `fanfare` |
-| `src/postfx.js` | HalfFloat 渲染目标 + MSAA 采样数随档位重建；`bloom` 关闭时直接走 `renderer.render` |
+| `src/postfx.js` | HalfFloat 渲染目标 + MSAA 随档位重建；Bloom（已收敛强度/阈值避免泛白）+ 轻微暗角 `ShaderPass`；`bloom` 关闭时直接走 `renderer.render` |
 
 ## 4. 本地运行方式
 
@@ -316,7 +318,7 @@ python -m http.server 8000
 进入前烟花引擎的模拟步长为 0（`simDt = 0`），只有天空、星空和江面水波在动，这是为了在首屏期间节省性能并保证倒计时阶段画面干净。
 
 **Q7：怎么调试 / 验收？**
-控制台里有 `window.__fw` 句柄，包含 `state`、`fw`、`world`、`city`、`water`、`rig`、`audio`、`postfx`、`applyQuality(key)`、`enter(skip)` 以及 `step(dt)`。后台标签页里 rAF 停了，可以用 `window.__fw.step(1 / 60)` 手动驱动一帧仿真（包括粒子积分和一次渲染）。例如：`__fw.enter(true)` 直接进入并庆祝，`__fw.applyQuality('performance')` 切档。
+控制台里有 `window.__fw` 句柄，包含 `state`、`fw`、`world`、`city`、`promenade`、`water`、`rig`、`audio`、`postfx`、`applyQuality(key)`、`enter(skip)` 以及 `step(dt)`。后台标签页里 rAF 停了，可以用 `window.__fw.step(1 / 60)` 手动驱动一帧仿真（包括粒子积分和一次渲染）。例如：`__fw.enter(true)` 直接进入并庆祝，`__fw.applyQuality('performance')` 切档。
 
 **Q8：需要联网加载 Three.js 吗？**
 不需要。Three.js r160 主模块与用到的 postprocessing / shaders 已放在 `assets/vendor/three/`，通过 importmap 用相对路径映射，unpkg / jsDelivr 不可达也不影响页面。

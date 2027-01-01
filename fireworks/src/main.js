@@ -1,8 +1,9 @@
 // FIREWORKS 2027 · 主入口
 import * as THREE from 'three';
 import { QUALITY, defaultQuality, TARGET_TIME, formatRemaining, pad2, clamp } from './config.js';
-import { createWorld } from './world.js';
+import { WORLD, createWorld } from './world.js';
 import { createCity } from './city.js';
+import { createPromenade } from './promenade.js';
 import { createWater } from './water.js';
 import { Fireworks } from './fireworks.js';
 import { CameraRig } from './controls.js';
@@ -25,11 +26,16 @@ try {
   else qualityKey = defaultQuality();
 } catch (_) { qualityKey = defaultQuality(); }
 
-let world, city, water, fw, rig, postfx, audio;
+let world, city, promenade, water, fw, rig, postfx, audio;
 const raycaster = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const tmpVec = new THREE.Vector3();
 let toastTimer = null;
+let bufferH = 1;
+let autoDegraded = false;
+let lastFov = 0;
+let last = performance.now();
+let fpsAcc = 0, fpsFrames = 0;
 
 try {
   boot();
@@ -39,17 +45,21 @@ try {
 
 function boot() {
   const canvas = $('#scene');
-  world = createWorld(canvas, QUALITY[qualityKey]);
+  const q = QUALITY[qualityKey];
+  world = createWorld(canvas, q);
   const { renderer, scene, camera } = world;
 
   city = createCity();
   scene.add(city.group);
 
-  water = createWater(city.profileTex);
+  promenade = createPromenade();
+  scene.add(promenade.group);
+
+  water = createWater({ renderer, scene, camera, skylineTex: city.profileTex, quality: q });
   scene.add(water.mesh);
 
-  postfx = new PostFX(renderer, scene, camera, QUALITY[qualityKey]);
-  fw = new Fireworks(scene, QUALITY[qualityKey]);
+  postfx = new PostFX(renderer, scene, camera, q);
+  fw = new Fireworks(scene, q);
   audio = new AudioEngine();
 
   rig = new CameraRig(camera, canvas, { onClick: onCanvasClick });
@@ -73,7 +83,7 @@ function boot() {
 
   // 调试 / 验收句柄（step 用于在后台标签页里手动驱动一帧仿真）
   window.__fw = {
-    state, fw, world, city, water, rig, audio, postfx, applyQuality, enter,
+    state, fw, world, city, promenade, water, rig, audio, postfx, applyQuality, enter,
     step: (dt = 1 / 60) => stepSim(dt, performance.now() / 1000),
   };
 
@@ -84,9 +94,9 @@ function boot() {
 
 /* ================= 烟花事件 → 音效 ================= */
 function onFireworkEvent(ev, data) {
-  const pan = clamp(data.x / 340, -1, 1);
+  const pan = clamp(data.x / 360, -1, 1);
   if (ev === 'boom') {
-    const far = clamp((-data.z - 80) / 200, 0, 1) * 0.5;
+    const far = clamp((-data.z - 120) / 240, 0, 1) * 0.5;
     audio.boom(data.strength * (1 - far * 0.35), pan, data.type);
   } else if (ev === 'launch') {
     audio.rocket(pan, 0);
@@ -102,15 +112,15 @@ function screenToSky(cx, cy) {
   raycaster.setFromCamera(ndc, world.camera);
   const cam = world.camera.position;
   const dir = raycaster.ray.direction;
-  // 与面向观众的竖直平面 z = -140 求交
+  // 与面向观众的竖直平面 z = -220 求交（烟花空域中心）
   const dz = Math.abs(dir.z) < 1e-4 ? -1e-4 : dir.z;
-  let t = (-140 - cam.z) / dz;
-  if (!isFinite(t) || t < 15) t = 260;
+  let t = (-220 - cam.z) / dz;
+  if (!isFinite(t) || t < 40) t = 240;
   tmpVec.copy(cam).addScaledVector(dir, t);
-  if (tmpVec.y < 45 || tmpVec.y > 900) return null; // 点在水面/地平线以下不算
-  tmpVec.x = clamp(tmpVec.x, -330, 330);
-  tmpVec.y = clamp(tmpVec.y, 55, 140);
-  tmpVec.z = clamp(tmpVec.z, -240, -70);
+  if (tmpVec.y < 60 || tmpVec.y > 400) return null; // 点在水面/地平线以下不算
+  tmpVec.x = clamp(tmpVec.x, -400, 400);
+  tmpVec.y = clamp(tmpVec.y, 80, 175);
+  tmpVec.z = clamp(tmpVec.z, -330, -160);
   return { x: tmpVec.x, y: tmpVec.y, z: tmpVec.z };
 }
 
@@ -146,7 +156,7 @@ function enter(skip) {
   fw.auto = true;
   fw.timer = 0.9;
   updateModeUI();
-  toast('拖动旋转视角 · 滚轮缩放 · 祝你看烟花愉快');
+  toast('拖动环视江岸 · 滚轮变焦 · 祝你看烟花愉快');
 
   if (skip || TARGET_TIME.getTime() - Date.now() <= 0) {
     triggerCelebration();
@@ -300,6 +310,7 @@ function applyQuality(key) {
   world.setQuality(q);
   fw.setQuality(q);
   postfx.setQuality(q);
+  water.setQuality(q);
   onResize();
   syncQualityRadios();
   toast('画质：' + q.label + ' · ' + q.note);
@@ -315,8 +326,8 @@ function updateModeUI() {
   }
   if (hint) {
     hint.textContent = state.mode === 'manual'
-      ? '点击天空发射烟花 · 拖动旋转视角 · 滚轮/双指缩放'
-      : '拖动旋转视角 · 滚轮缩放 · 切到「手动发射」可点天空';
+      ? '点击天空发射烟花 · 拖动环视 · 滚轮/双指变焦'
+      : '拖动环视江岸 · 滚轮变焦 · 切到「手动发射」可点天空';
   }
 }
 
@@ -351,21 +362,39 @@ function onResize() {
   const w = Math.max(1, window.innerWidth);
   const h = Math.max(1, window.innerHeight);
   world.camera.aspect = w / h;
-  world.camera.fov = w < 700 ? 64 : 58;
+  const baseFov = w < 700 ? 64 : 56;
+  if (rig) rig.setBaseFov(baseFov);
   world.camera.updateProjectionMatrix();
   postfx.resize(w, h);
+  water.setSize(w, h);
   const size = world.renderer.getDrawingBufferSize(new THREE.Vector2());
-  fw.setViewport(size.y, world.camera.fov);
+  bufferH = size.y;
+  const fov = rig ? rig.fov : baseFov;
+  fw.setViewport(bufferH, fov);
+  lastFov = fov;
 }
 
 /* ================= 主循环 ================= */
-let last = performance.now();
-
 function frame(now) {
   requestAnimationFrame(frame);
   const dtRaw = (now - last) / 1000;
   last = now;
-  stepSim(clamp(dtRaw, 0, 0.05), now / 1000);
+  const dt = clamp(dtRaw, 0, 0.05);
+  stepSim(dt, now / 1000);
+
+  // 性能降级：进入场景后若持续低于 ~23fps，自动降一档画质（每次会话最多一次）
+  if (state.entered && dtRaw > 0 && dtRaw < 0.5) {
+    fpsAcc += dtRaw; fpsFrames++;
+    if (fpsAcc >= 4) {
+      const fps = fpsFrames / fpsAcc;
+      fpsAcc = 0; fpsFrames = 0;
+      if (!autoDegraded && !document.hidden && fps < 23 && qualityKey !== 'performance') {
+        autoDegraded = true;
+        applyQuality(qualityKey === 'cinematic' ? 'balanced' : 'performance');
+        toast('帧率偏低，已自动降低画质（可在 ⚙ 中调整）');
+      }
+    }
+  }
 }
 
 function stepSim(dt, time) {
@@ -375,10 +404,20 @@ function stepSim(dt, time) {
   rig.update(dt);
   fw.update(simDt, time);
 
+  if (Math.abs(rig.fov - lastFov) > 0.02) {
+    fw.setViewport(bufferH, rig.fov);
+    lastFov = rig.fov;
+  }
+
+  const lights = fw.getLights();
   const hasFlash = fw.flashActive && fw.flashAmount > 0.012;
-  world.update(time, hasFlash ? fw.flashColor : null);
-  city.update(time, hasFlash ? { pos: fw.flashPos, col: fw.flashColor } : null);
-  water.update(time, fw.getLights(), hasFlash ? fw.flashAmount : 0);
+  const flashCol = hasFlash ? fw.flashColor : null;
+  const flashAmt = hasFlash ? fw.flashAmount : 0;
+
+  world.update(time, flashCol, flashAmt);
+  city.update(time, lights);
+  promenade.update(time, lights);
+  water.update(time, lights, flashAmt, flashCol);
 
   postfx.render(dt);
 }
