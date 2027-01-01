@@ -540,7 +540,7 @@ attribute vec3 aColor;
 uniform float uTime;
 varying vec3 vColor;
 void main() {
-  float L = 368.0;
+  float L = 444.0;
   float z = -402.0 + mod(aOffset * L + uTime * aSpeed * aDir, L);
   vec4 mv = modelViewMatrix * vec4(aX, 16.5, z, 1.0);
   gl_Position = projectionMatrix * mv;
@@ -1047,7 +1047,7 @@ export function createCity() {
   })();
 
   /* ======================= 跨江斜拉桥（x≈-245，双塔在初始画面左侧可见） ======================= */
-  const BR = { x: -245, zFar: -404, zNear: -34, deckY: 15, halfW: 8, PYLONS: [-330, -195] };
+  const BR = { x: -245, zFar: -404, zNear: 44, deckY: 15, halfW: 8, PYLONS: [-330, -195] };
   (function buildBridge() {
     const BX = BR.x, zc = (BR.zFar + BR.zNear) / 2, len = BR.zNear - BR.zFar;
     const st = STY.BRIDGE;
@@ -1062,10 +1062,11 @@ export function createCity() {
       addTier(BX + sx * 7.45, zc, 15.4, 16.0, 0.5, len, 0.5, st, 16, { face: FACE.CROWN, cap: false });
       addTier(BX + sx * 7.9, zc + 0, 16.0, 16.5, 0.22, len, 0.5, st, 16.5, { face: FACE.STRUCT, cap: false });
     }
-    // 桥墩
-    for (const pz of [-378, -232, -88, -48]) {
+    // 桥墩（水中桥墩从水底起；岸上桥墩落在江畔步道地面 y=2.2 上，支撑引桥越过观景平台后落地）
+    for (const pz of [-378, -232, -88, -48, -8, 24]) {
+      const py0 = pz > -40 ? 2.2 : 0.0;
       for (const sx of [-1, 1]) {
-        addTier(BX + sx * 5.2, pz, 0, 13.0, 2.0, 2.4, 0.5, st, 14, { face: FACE.STRUCT, cap: false });
+        addTier(BX + sx * 5.2, pz, py0, 13.0, 2.0, 2.4, 0.5, st, 14, { face: FACE.STRUCT, cap: false });
       }
       addTier(BX, pz, 11.4, 13.7, 15.6, 2.4, 0.5, st, 14, { face: FACE.STRUCT, cap: true });
     }
@@ -1086,11 +1087,15 @@ export function createCity() {
       addTier(BX, pz, 68.0, 69.2, 18.8, 3.6, 0.5, st, 84, { face: FACE.CROWN, cap: false });
     }
     // 桥面灯火（并入岸线灯火缓冲）
-    for (let z = -392; z <= -44; z += 14) {
+    for (let z = -392; z <= BR.zNear - 10; z += 14) {
       for (const sx of [-1, 1]) {
         lampArr.push({ x: BX + sx * 7.5, y: 16.9, z: z + (sx > 0 ? 3 : 0), col: [1.0, 0.86, 0.68], size: 0.85, phase: rng() });
       }
     }
+    // 岸上桥头（引桥落地处的桥台，避免桥面在岸上悬空截断）
+    addTier(BX, 43.6, 2.2, 15.4, 18.2, 3.2, 42.6, st, 15.4, { face: FACE.STRUCT, cap: true, capFace: FACE.ROOF });
+    // 远岸桥头（引桥在堤岸内侧的桥台，避免桥面在远岸悬空截断）
+    addTier(BX, -404.2, 3.2, 15.4, 18.2, 5.0, 42.7, st, 15.4, { face: FACE.STRUCT, cap: true, capFace: FACE.ROOF });
     // 桥体倒影（微弱的暖色光柱）
     profileAdd({ x: BX, w: 34, h: 60, col: 0xffd0a0, profW: 0.55 });
     // 斜拉桥走廊：避免低层商业带和楼群侵入
@@ -1180,6 +1185,10 @@ export function createCity() {
   scatter(27, -520, 520, -417, -397, 16, 30, 18, 24, 8, 26, () => STY.COMMERCE, {
     cols: [0xffae5a, 0xffbc6c, 0xffa850], pad: 2.0, hPow: 1.5,
   });
+  // 沿江商业带向左右两翼延伸（左右平视时近岸建筑不断档）
+  const commOpts = { cols: [0xffae5a, 0xffbc6c, 0xffa850, 0xffa24a], pad: 2.0, hPow: 1.5, detail: false };
+  scatter(110, -2100, -520, -417, -397, 16, 30, 18, 24, 8, 26, () => STY.COMMERCE, commOpts);
+  scatter(110, 520, 2100, -417, -397, 16, 30, 18, 24, 8, 26, () => STY.COMMERCE, commOpts);
 
   /* ======================= 9. 左侧暖金高层群 ======================= */
   scatter(20, -610, -330, -560, -410, 20, 40, 18, 36, 42, 132, () => {
@@ -1215,17 +1224,61 @@ export function createCity() {
     return r < 0.4 ? STY.COOLGLASS : (r < 0.7 ? STY.OFFICE : STY.GOLD);
   }, { cols: [0xa8c4ff, 0xffb858, 0xffc070], pad: 5, detail: true });
 
+  // 更深一排（z -1150..-810），正面远景有纵深
+  scatter(34, -1300, 1300, -1150, -810, 50, 100, 44, 80, 55, 175, () => {
+    const r = rng();
+    if (r < 0.34) return STY.OFFICE;
+    if (r < 0.58) return STY.RESID;
+    if (r < 0.82) return STY.GOLD;
+    return STY.COOLGLASS;
+  }, { cols: [0xffb050, 0xffc878, 0xffae5a, 0xa8c4ff, 0xffb86a], pad: 8, detail: false, hPow: 1.2 });
+
+  // 左右两翼远景城市（x ±900..±2150）：左右转动视角时地平线连续，不出现“城市地块边缘”
+  const wingStyle = () => {
+    const r = rng();
+    if (r < 0.36) return STY.OFFICE;
+    if (r < 0.62) return STY.RESID;
+    if (r < 0.82) return STY.GOLD;
+    if (r < 0.92) return STY.COOLGLASS;
+    return STY.CROWN;
+  };
+  const wingOpts = { cols: [0xffb050, 0xffc878, 0xffae5a, 0xa8c4ff, 0xffb86a], pad: 6, detail: false, hPow: 1.2 };
+  // 近岸一翼（z -760..-430）加密，保证左右平视时岸线连续
+  scatter(62, -2150, -930, -760, -430, 40, 84, 36, 70, 42, 140, wingStyle, wingOpts);
+  scatter(62, 930, 2150, -760, -430, 40, 84, 36, 70, 42, 140, wingStyle, wingOpts);
+  // 纵深一翼（z -1100..-780）
+  scatter(42, -2150, -930, -1100, -780, 46, 92, 40, 78, 50, 155, wingStyle, wingOpts);
+  scatter(42, 930, 2150, -1100, -780, 46, 92, 40, 78, 50, 155, wingStyle, wingOpts);
+  // 更远两角（z -1500..-1120, |x|>1280）
+  scatter(30, -2150, -1280, -1500, -1120, 60, 110, 50, 90, 60, 170, wingStyle, wingOpts);
+  scatter(30, 1280, 2150, -1500, -1120, 60, 110, 50, 90, 60, 170, wingStyle, wingOpts);
+
+  /* ======================= 对岸滨江堤岸（连续驳岸线：楼群坐在堤岸上，不再直接浮在水里） ======================= */
+  (function buildQuay() {
+    const st = STY.BRIDGE;
+    const QW = 4440;
+    // 驳岸墙身（入水 -1.5 → 岸顶 3.2）
+    addTier(0, -394.8, -1.5, 3.2, QW, 11, 42.2, st, 12, { face: FACE.STRUCT, cap: true, capFace: FACE.ROOF });
+    // 临水侧压顶灯带（暖白细线，沿整个岸线）
+    addTier(0, -389.15, 3.15, 3.55, QW + 0.4, 0.5, 42.3, st, 12, { face: FACE.CROWN, cap: false });
+    // 岸边栏杆扶手细线
+    addTier(0, -389.7, 4.2, 4.34, QW, 0.14, 42.4, st, 12, { face: FACE.STRUCT, cap: false });
+    for (let x = -2150; x <= 2150; x += 70) {
+      addBeam([x, 3.55, -389.7], [x, 4.2, -389.7], 0.16, 0.16, 42.5, st, 12, FACE.STRUCT);
+    }
+  })();
+
   /* ======================= 岸线灯火 ======================= */
-  const SHORE_N = 236;
+  const SHORE_N = 560;
   for (let i = 0; i < SHORE_N; i++) {
-    const x = -580 + (i / (SHORE_N - 1)) * 1160 + (rng() - 0.5) * 3.5;
+    const x = -2100 + (i / (SHORE_N - 1)) * 4200 + (rng() - 0.5) * 4.5;
     const r = rng();
     let col;
     if (r < 0.70) col = [1.0, 0.70, 0.40];
     else if (r < 0.86) col = [1.0, 0.88, 0.74];
     else if (r < 0.94) col = [1.0, 0.56, 0.74];
     else col = [0.66, 0.82, 1.0];
-    lampArr.push({ x, y: 2.6 + rng() * 2.4, z: -391.5 + (rng() - 0.5) * 4.0, col, size: 0.55 + rng() * 0.62, phase: rng() });
+    lampArr.push({ x, y: 4.4 + rng() * 2.6, z: -390.0 + (rng() - 0.5) * 3.0, col, size: 0.60 + rng() * 0.72, phase: rng() });
   }
 
   /* ======================= 组装主几何 ======================= */

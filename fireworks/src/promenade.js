@@ -12,17 +12,17 @@ const RAIL_H = WORLD.railingH;               // 1.1
 const BACK_Z = WORLD.promenadeBackZ;         // 34
 const WATER_EDGE_Z = -38.5;                  // 江岸墙立面 / 地面临水边
 const WALL_BOTTOM_Y = -1.5;                  // 墙体入水深度（y）
-const GROUND_X = 145;                        // 地面横向半宽
+const GROUND_X = HALF_W + 2;                 // 地面横向半宽（与江岸墙同宽，左右平视看不到尽头）
 
-const LAMP_Z_POLE = -36.2;                   // 灯杆位置（护栏外临水观景带，不挡视野）
-const LAMP_Z_HEAD = -35.7;                   // 灯头（悬臂伸向步道一侧）
-const LAMP_X0 = -115;                        // 灯列 x = ±5, ±15, ... ±115（24 盏，间距 10m）
-const LAMP_SPACING = 10;
-const LAMP_X1 = 115;                         // 最近一对在 x=±5，正好落在默认视角左右两角，照亮前景铺装
+const LAMP_Z_POLE = -37.4;                   // 灯杆位置（临水侧外沿观景带，离护栏 3.4m，不与栏杆重叠）
+const LAMP_Z_HEAD = -36.9;                   // 灯头（悬臂伸向步道一侧）
+const LAMP_SPACING = 10;                     // 灯列节距 x = 10k + 5 → ±5, ±15, …
+const LAMP_OFFSET = 5;                       // 最近一对在 x=±5，落在默认视角左右，照亮前景铺装
+const LAMP_X0 = -Math.floor(HALF_W / LAMP_SPACING) * LAMP_SPACING + LAMP_OFFSET;
+const LAMP_X1 = Math.floor(HALF_W / LAMP_SPACING) * LAMP_SPACING - LAMP_OFFSET;
 const LAMP_HEAD_Y = DECK + 4.40;             // 灯头发光面（离地约 4.4m）
 const LAMP_LIGHT_Y = DECK + 4.3;             // 着色器里点光源高度
 const LAMP_POLE_H = 4.55;
-const LAMP_MAX = 28;                         // uniform 数组容量（实际 24 盏）
 
 /* ======================= 公共 GLSL ======================= */
 const GLSL_COMMON = /* glsl */`
@@ -42,9 +42,9 @@ float vnoise(vec2 p) {
 // 所有前景材质共享的灯光 uniform（同一批 {value} 引用，update() 改一次全生效）
 const GLSL_LIGHTS = /* glsl */`
 uniform float uTime;
-uniform vec3 uLampPos[${LAMP_MAX}];
-uniform int uLampCount;
 uniform vec3 uLampCol;
+uniform vec3 uFogColor;
+uniform float uFogDensity;
 uniform vec3 uLightPos[6];
 uniform vec3 uLightCol[6];
 uniform int uLightCount;
@@ -113,21 +113,22 @@ void main() {
   // ---- 路灯光池（距离衰减 + 轻微闪烁）+ 掠射高光 ----
   vec3 lampSum = vec3(0.0);
   vec3 specSum = vec3(0.0);
-  for (int i = 0; i < ${LAMP_MAX}; i++) {
-    if (i >= uLampCount) break;
-    vec3 lp = uLampPos[i];
+  float lk0 = floor((p.x - ${LAMP_OFFSET}.0) / ${LAMP_SPACING}.0 + 0.5);
+  for (int j = -2; j <= 2; j++) {
+    float kk = lk0 + float(j);
+    vec3 lp = vec3(kk * ${LAMP_SPACING}.0 + ${LAMP_OFFSET}.0, ${LAMP_LIGHT_Y.toFixed(2)}, ${LAMP_Z_HEAD.toFixed(2)});
     vec2 dxz = p - lp.xz;
     float r2 = dot(dxz, dxz);
     if (r2 > 460.0) continue;                     // 只算 21m 内的灯
-    float fl = 0.93 + 0.07 * sin(uTime * (1.7 + float(i) * 0.37) + float(i) * 2.3);
-    float pool = exp(-r2 * 0.032) * fl;           // 光池（半径约 5.5m 明显，灯下亮、中间暗）
+    float fl = 0.93 + 0.07 * sin(uTime * (1.7 + kk * 0.37) + kk * 2.3);
+    float pool = exp(-r2 * 0.024) * fl;           // 光池（半径约 6m 明显，灯下亮、中间暗）
     lampSum += uLampCol * pool;
     vec3 ld = lp - vWorld;
     vec3 H = normalize(normalize(ld) + V);
     float sp = pow(max(H.y, 0.0), 42.0);          // 灯在石面上的倒影高光
     specSum += uLampCol * pool * sp * 1.6;
   }
-  col += albedo * lampSum * 1.85;
+  col += albedo * lampSum * 1.95;
 
   // 掠射角石面微弱反光（菲涅尔）：灯下与远处更亮
   float fres = pow(1.0 - NdV, 4.0);
@@ -146,7 +147,9 @@ void main() {
   }
   col += albedo * boom * 0.60 + boom * fres * 0.03;
 
-  gl_FragColor = vec4(col, 1.0);
+  float fogD = length(cameraPosition - vWorld);
+  float fogF = 1.0 - exp(-uFogDensity * uFogDensity * 2.7 * fogD * fogD);
+  gl_FragColor = vec4(mix(col, uFogColor, fogF), 1.0);
 }
 `;
 
@@ -218,9 +221,9 @@ void main() {
     alb = vec3(0.170, 0.166, 0.158) * (0.80 + 0.36 * vnoise(vec2(vWorld.x * 3.0, vWorld.y * 9.0 + 1.7)));
     col = alb * vec3(0.044, 0.058, 0.090);
     // 附近路灯光（与路灯同节距：x = ${LAMP_SPACING}·k + ${((LAMP_X0 % LAMP_SPACING) + LAMP_SPACING) % LAMP_SPACING}，z = ${LAMP_Z_HEAD.toFixed(2)}，高 ${LAMP_LIGHT_Y.toFixed(2)}）
-    float k0 = floor((vWorld.x - ${((LAMP_X0 % LAMP_SPACING) + LAMP_SPACING) % LAMP_SPACING}.0) / 20.0 + 0.5);
+    float k0 = floor((vWorld.x - ${LAMP_OFFSET}.0) / ${LAMP_SPACING}.0 + 0.5);
     for (int j = -1; j <= 1; j++) {
-      vec3 ld = vec3((k0 + float(j)) * 20.0 + ${((LAMP_X0 % LAMP_SPACING) + LAMP_SPACING) % LAMP_SPACING}.0 - vWorld.x, ${LAMP_LIGHT_Y.toFixed(2)} - vWorld.y, ${LAMP_Z_HEAD.toFixed(2)} - vWorld.z);
+      vec3 ld = vec3((k0 + float(j)) * ${LAMP_SPACING}.0 + ${LAMP_OFFSET}.0 - vWorld.x, ${LAMP_LIGHT_Y.toFixed(2)} - vWorld.y, ${LAMP_Z_HEAD.toFixed(2)} - vWorld.z);
       float d2 = dot(ld, ld);
       float lam = max(dot(N, normalize(ld)), 0.0);
       col += alb * uLampCol * exp(-d2 * 0.012) * (0.30 + 0.70 * lam) * 1.45;
@@ -239,7 +242,9 @@ void main() {
   }
   col += alb * boom * 0.60;
 
-  gl_FragColor = vec4(col, 1.0);
+  float fogD = length(cameraPosition - vWorld);
+  float fogF = 1.0 - exp(-uFogDensity * uFogDensity * 2.7 * fogD * fogD);
+  gl_FragColor = vec4(mix(col, uFogColor, fogF), 1.0);
 }
 `;
 
@@ -286,14 +291,15 @@ void main() {
   col += env * (f0 + (1.0 - f0) * fres) * 1.45;
 
   // 路灯光：漫反射 + 金属高光（带暖色）
-  for (int i = 0; i < ${LAMP_MAX}; i++) {
-    if (i >= uLampCount) break;
-    vec3 ld = uLampPos[i] - vWorld;
+  float mk0 = floor((vWorld.x - ${LAMP_OFFSET}.0) / ${LAMP_SPACING}.0 + 0.5);
+  for (int j = -2; j <= 2; j++) {
+    float kk = mk0 + float(j);
+    vec3 ld = vec3(kk * ${LAMP_SPACING}.0 + ${LAMP_OFFSET}.0, ${LAMP_LIGHT_Y.toFixed(2)}, ${LAMP_Z_HEAD.toFixed(2)}) - vWorld;
     float d2 = dot(ld, ld);
     if (d2 > 900.0) continue;               // 30m 内
     float d = sqrt(d2);
     vec3 L = ld / d;
-    float fl = 0.93 + 0.07 * sin(uTime * (1.7 + float(i) * 0.37) + float(i) * 2.3);
+    float fl = 0.93 + 0.07 * sin(uTime * (1.7 + kk * 0.37) + kk * 2.3);
     float att = 1.0 / (1.0 + d2 * 0.045);
     float diff = max(dot(N, L), 0.0);
     vec3 H = normalize(L + V);
@@ -314,7 +320,9 @@ void main() {
     col += (lc * spec * 1.1 + base * lc * 0.6 * max(dot(N, L), 0.0)) * att;
   }
 
-  gl_FragColor = vec4(col, 1.0);
+  float fogD = length(cameraPosition - vWorld);
+  float fogF = 1.0 - exp(-uFogDensity * uFogDensity * 2.7 * fogD * fogD);
+  gl_FragColor = vec4(mix(col, uFogColor, fogF), 1.0);
 }
 `;
 
@@ -332,12 +340,16 @@ const HEAD_FRAG = /* glsl */`
 precision highp float;
 varying vec3 vWorld;
 uniform float uTime;
+uniform vec3 uFogColor;
+uniform float uFogDensity;
 void main() {
   // 2700K 暖白/暖金发光面；轻微呼吸 + 逐灯微差
   float fl = 0.94 + 0.06 * sin(uTime * 2.6 + vWorld.x * 0.35);
   float diff = 1.0 + 0.14 * sin(vWorld.x * 1.7 + 0.6);
   vec3 warm = mix(vec3(1.0, 0.68, 0.34), vec3(1.0, 0.86, 0.64), 0.28);
-  gl_FragColor = vec4(warm * 1.05 * fl * diff, 1.0);
+  float fogD = length(cameraPosition - vWorld);
+  float fogF = 1.0 - exp(-uFogDensity * uFogDensity * 1.82 * fogD * fogD);
+  gl_FragColor = vec4(mix(warm * 1.05 * fl * diff, uFogColor, fogF), 1.0);
 }
 `;
 
@@ -345,6 +357,7 @@ void main() {
 const HALO_VERT = /* glsl */`
 attribute vec2 aCorner;
 uniform float uHaloSize;
+uniform float uFogDensity;
 varying vec2 vCorner;
 varying float vPhase;
 varying float vFade;
@@ -356,6 +369,7 @@ void main() {
   vCorner = aCorner;
   vPhase = position.x;
   vFade = clamp(1.6 / (1.0 + (-mv.z) * 0.012), 0.50, 1.0);   // 远处略淡，近处不过曝
+  vFade *= exp(-uFogDensity * uFogDensity * 1.82 * mv.z * mv.z);   // 与场景雾一致，远端灯晕淡出
 }
 `;
 
@@ -450,14 +464,15 @@ void main() {
   col += env * (f0 + (1.0 - f0) * fres) * 0.55 * specAmt;
 
   // 路灯光
-  for (int i = 0; i < ${LAMP_MAX}; i++) {
-    if (i >= uLampCount) break;
-    vec3 ld = uLampPos[i] - vWorld;
+  float pk0 = floor((vWorld.x - ${LAMP_OFFSET}.0) / ${LAMP_SPACING}.0 + 0.5);
+  for (int j = -2; j <= 2; j++) {
+    float kk = pk0 + float(j);
+    vec3 ld = vec3(kk * ${LAMP_SPACING}.0 + ${LAMP_OFFSET}.0, ${LAMP_LIGHT_Y.toFixed(2)}, ${LAMP_Z_HEAD.toFixed(2)}) - vWorld;
     float d2 = dot(ld, ld);
     if (d2 > 700.0) continue;
     float d = sqrt(d2);
     vec3 L = ld / d;
-    float fl = 0.93 + 0.07 * sin(uTime * (1.7 + float(i) * 0.37) + float(i) * 2.3);
+    float fl = 0.93 + 0.07 * sin(uTime * (1.7 + kk * 0.37) + kk * 2.3);
     float att = 1.0 / (1.0 + d2 * 0.022);
     float diff = max(dot(N, L), 0.0);
     vec3 H = normalize(L + V);
@@ -478,7 +493,9 @@ void main() {
     col += (alb * uLightCol[i] * diff * 0.55 + uLightCol[i] * spec * 0.25) * att;
   }
 
-  gl_FragColor = vec4(col, 1.0);
+  float fogD = length(cameraPosition - vWorld);
+  float fogF = 1.0 - exp(-uFogDensity * uFogDensity * 2.7 * fogD * fogD);
+  gl_FragColor = vec4(mix(col, uFogColor, fogF), 1.0);
 }
 `;
 
@@ -543,24 +560,27 @@ function mulberry32(a) {
   };
 }
 
-/* ======================= 布置数据（x ∈ [-70,70], z ∈ [-24,-10]，都在相机身后侧，不挡视野） ======================= */
-const BENCHES = [
-  { x: -62, z: -18.6, ry: 0.10 },
-  { x: -38, z: -21.2, ry: -0.06 },
-  { x: 28, z: -18.4, ry: 0.05 },
-  { x: 50, z: -20.6, ry: -0.09 },
-  { x: 67, z: -15.6, ry: 0.12 },
-];
+/* ======================= 布置数据：沿整条步道铺开（左右平视时不空） ======================= */
+// 长椅靠护栏内侧面向水面（z≈-32.35，相机与护栏之间的步道边），x 避开正前方
+const BENCHES = [];
+for (let k = -56; k <= 56; k++) {
+  const x = k * 39 + 7;
+  if (Math.abs(x) < 12) continue;
+  BENCHES.push({ x, z: -32.35, ry: (k % 3 - 1) * 0.03 });
+}
 
-const PLANTERS = [
-  { x: -50, z: -14.2, ry: 0.03 },
-  { x: -14, z: -12.6, ry: -0.04 },
-  { x: 12, z: -12.9, ry: 0.02 },
-  { x: 40, z: -14.6, ry: -0.03 },
-  { x: 63, z: -12.4, ry: 0.05 },
-];
+// 花坛放在长椅带的步道内侧（z≈-31.5），与长椅 x 永不同位
+const PLANTERS = [];
+for (let k = -28; k <= 28; k++) {
+  PLANTERS.push({ x: k * 78 + 20, z: -31.5, ry: 0 });
+}
 
-const BOLLARDS = [-64, -40, -16, 16, 40, 64].map((x) => ({ x, z: -24.6 }));
+// 防撞柱沿临水外沿（z≈-38.0，花坛与岸墙之间），间距 22m，x 为偶数避开灯杆（±5, ±15…）
+const BOLLARDS = [];
+for (let k = -100; k <= 100; k++) {
+  if (k === 0) continue;   // 正前方水边不放短桩（默认视角中央突兀）
+  BOLLARDS.push({ x: k * 22, z: -38.0 });
+}
 
 /* ======================= 主入口 ======================= */
 export function createPromenade() {
@@ -572,11 +592,6 @@ export function createPromenade() {
   for (let x = LAMP_X0; x <= LAMP_X1 + 0.01; x += LAMP_SPACING) {
     LAMP_LIST.push({ x, y: LAMP_LIGHT_Y, z: LAMP_Z_HEAD });
   }
-  const lampPositions = [];
-  for (let i = 0; i < LAMP_MAX; i++) {
-    const L = LAMP_LIST[i];
-    lampPositions.push(L ? new THREE.Vector3(L.x, LAMP_LIGHT_Y, LAMP_Z_HEAD) : new THREE.Vector3(0, 0, 0));
-  }
   const lightPositions = [];
   const lightColors = [];
   for (let i = 0; i < 6; i++) {
@@ -586,9 +601,9 @@ export function createPromenade() {
 
   const LIGHTS = {
     uTime: { value: 0 },
-    uLampPos: { value: lampPositions },
-    uLampCount: { value: LAMP_LIST.length },
     uLampCol: { value: new THREE.Vector3(1.0, 0.70, 0.40) },   // ~2700K 暖金
+    uFogColor: { value: new THREE.Color(WORLD.fogColor) },
+    uFogDensity: { value: WORLD.fogDensity },
     uLightPos: { value: lightPositions },
     uLightCol: { value: lightColors },
     uLightCount: { value: 0 },
@@ -651,7 +666,7 @@ export function createPromenade() {
   const metal = createBatch();
 
   // 3.1 护栏立柱：约每 2.4m 一根，高 1.1m，截面 6cm
-  const POST_N = 118;
+  const POST_N = Math.round((HALF_W * 2) / 2.4) + 1;
   for (let i = 0; i < POST_N; i++) {
     const x = -HALF_W + (i * (HALF_W * 2)) / (POST_N - 1);
     metal.add(UNIT_BOX, M(x, DECK + RAIL_H * 0.5, RAIL_Z, 0.06, RAIL_H, 0.06), { aTint: 0.25 });
@@ -699,7 +714,7 @@ export function createPromenade() {
   const headMat = new THREE.ShaderMaterial({
     vertexShader: HEAD_VERT,
     fragmentShader: HEAD_FRAG,
-    uniforms: { uTime: LIGHTS.uTime },
+    uniforms: { uTime: LIGHTS.uTime, uFogColor: LIGHTS.uFogColor, uFogDensity: LIGHTS.uFogDensity },
     fog: false,
   });
   const heads = new THREE.Mesh(headGeo, headMat);
@@ -733,7 +748,7 @@ export function createPromenade() {
   const haloMat = new THREE.ShaderMaterial({
     vertexShader: HALO_VERT,
     fragmentShader: HALO_FRAG,
-    uniforms: { uTime: LIGHTS.uTime, uHaloSize: { value: HALO_SIZE } },
+    uniforms: { uTime: LIGHTS.uTime, uHaloSize: { value: HALO_SIZE }, uFogDensity: LIGHTS.uFogDensity },
     transparent: true,
     blending: THREE.AdditiveBlending,
     depthWrite: false,

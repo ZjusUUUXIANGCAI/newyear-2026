@@ -6,8 +6,8 @@ export const WORLD = {
   waterY: 0,              // 江面高度
   shoreZ: -400,           // 对岸城市水岸线 z
   promenadeZ: -34,        // 近岸观景平台临水边缘（护栏）z
-  promenadeBackZ: 34,     // 观景平台向后延伸
-  promenadeHalfW: 140,    // 观景平台半宽
+  promenadeBackZ: 120,     // 观景平台向后延伸
+  promenadeHalfW: 2200,      // 观景步道沿江延伸到 ±2200m（左右平视看不到尽头）    // 观景平台半宽
   deckY: 2.2,             // 观景台地面高度
   railingH: 1.1,          // 护栏高度
   eyeY: 3.88,             // 人眼高度（deckY + 1.68）
@@ -152,10 +152,10 @@ export function createWorld(canvas, quality) {
     uTime: { value: 0 },
     uClouds: { value: quality.clouds ? 1 : 0 },
     uZenith: { value: new THREE.Color(0x01040e) },
-    uUpper: { value: new THREE.Color(0x06132c) },
-    uMid: { value: new THREE.Color(0x0b2444) },
-    uHorizon: { value: new THREE.Color(0x1d3a6b) },
-    uGlow: { value: new THREE.Color(0x8a4a22).multiplyScalar(0.55) },
+    uUpper: { value: new THREE.Color(0x050f24) },
+    uMid: { value: new THREE.Color(0x081731) },
+    uHorizon: { value: new THREE.Color(0x122747) },
+    uGlow: { value: new THREE.Color(0x7a3e1e).multiplyScalar(0.42) },
     uCloudCol: { value: new THREE.Color(0x24314e) },
     uCloudLit: { value: new THREE.Color(0x8a6848) },
     uFlashCol: { value: new THREE.Color(0x000000) },

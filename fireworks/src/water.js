@@ -191,7 +191,7 @@ export function createWater({ renderer, scene, camera, skylineTex, quality }) {
   let curQuality = quality || { reflectionScale: 0.45, pixelRatio: 1 };
 
   /* ---------- 网格 ---------- */
-  const geo = new THREE.PlaneGeometry(2800, 372, 1, 1);
+  const geo = new THREE.PlaneGeometry(5400, 372, 1, 1);
   geo.rotateX(-Math.PI / 2);
 
   /* ---------- uniforms ---------- */
